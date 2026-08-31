@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>{{ report.repository }} · RepoDoctor</title>
+<style>{% include 'report.css' %}</style>
+</head>
+<body>
+<header><div class="wrap bar">
+  <strong class="logo"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#087d69"/><path d="M4 17h6l4-9 5 16 3-7h6" stroke="white" fill="none" stroke-width="2.5" stroke-linejoin="round"/></svg>RepoDoctor</strong>
+  <button id="theme" type="button" aria-label="Toggle dark mode">Dark mode</button>
+</div></header>
+<main class="wrap">
+<p class="eyebrow">Repository health</p>
+<h1>{{ report.repository }}</h1>
+<p>{{ report.files }} files indexed &nbsp; / &nbsp; {{ report.checks|length }} analyzers &nbsp; / &nbsp; {{ 'Offline' if report.offline else 'Online' }} scan</p>
+<section class="overview">
+  <div class="score panel">
+    <div class="ring" style="--score:{{ report.score or 0 }}%"><div><b>{{ report.score if report.score is not none else '—' }}</b><small>of 100</small></div></div>
+    <div><h2>Health score</h2><p>{{ 'Based on observed findings.' if report.score is not none else 'Insufficient evidence.' }}</p>
+    <details><summary>Scoring rules</summary><p>Start at 100. Subtract {% for level in levels %}{{ points[level] }} per {{ level }}{% if not loop.last %}, {% endif %}{% endfor %}. Minimum 0. Unknowns carry no penalty.</p></details></div>
+  </div>
+  <div class="panel distribution"><h2>{{ report.findings|length }} findings</h2>
+    <div class="stack">{% for level in levels %}<span class="{{ level }}" style="flex:{{ counts[level] }}"></span>{% endfor %}</div>
+    <div class="key">{% for level in levels %}<span class="{{ level }}"><i></i>{{ level|capitalize }} <b>{{ counts[level] }}</b></span>{% endfor %}</div>
+  </div>
+</section>
+{% if notes %}<details class="panel limits"><summary>Scan limits ({{ notes|length }})</summary><ul>{% for line in notes %}<li>{{ line }}</li>{% endfor %}</ul></details>{% endif %}
+<section>
+<div class="bar"><h2>Findings <small id="count" aria-live="polite"></small></h2>
+  <input id="query" type="search" aria-label="Search findings" placeholder="Search files, rules, fixes…">
+</div>
+<nav aria-label="Filter by severity">
+  <button type="button" data-level="" aria-pressed="true">All {{ report.findings|length }}</button>
+  {% for level in levels %}<button type="button" data-level="{{ level }}" aria-pressed="false">{{ level|capitalize }} {{ counts[level] }}</button>{% endfor %}
+</nav>
+<div class="panel results">
+{% for f in report.findings %}
+  <details class="finding {{ f.severity }}" data-severity="{{ f.severity }}">
+    <summary><span class="badge">{{ f.severity }}</span><div><strong>{{ f.description }}</strong><code>{{ location(f) }} · {{ f.rule }}</code></div><b>−{{ points[f.severity] }}</b></summary>
+    <div class="answer"><p>{{ f.explanation }}</p><strong>Next step</strong> {{ f.remediation }}</div>
+  </details>
+{% endfor %}
+<p id="empty" {% if report.findings %}hidden{% endif %}>{{ 'No matches. Try another filter.' if report.findings else 'No findings in the checks that ran.' }}</p>
+</div>
+</section>
+<section><h2>Analyzer details</h2><div class="checks">
+{% for c in report.checks %}<details class="panel"><summary>{{ c.name|capitalize }} · {{ c.findings|length }}</summary>
+<dl>{% for key,value in c.facts.items() %}<dt>{{ key }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
+{% for reason in c.unknowns %}<p>{{ reason }}</p>{% endfor %}
+{% if not c.facts and not c.unknowns %}<p>Check completed.</p>{% endif %}
+</details>{% endfor %}
+</div></section>
+</main>
+<footer class="wrap bar">RepoDoctor {{ report.version }} <span>{{ credit }}</span></footer>
+<script>{% include 'report.js' %}</script>
+</body></html>

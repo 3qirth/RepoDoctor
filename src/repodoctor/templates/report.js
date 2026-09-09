@@ -21,3 +21,12 @@ for (const button of buttons) {
 }
 query.addEventListener('input', filter);
 filter();
+
+const theme = document.querySelector('#theme');
+function setTheme(dark) {
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  theme.textContent = dark ? 'Light mode' : 'Dark mode';
+  theme.setAttribute('aria-pressed', String(dark));
+}
+setTheme(window.matchMedia('(prefers-color-scheme: dark)').matches);
+theme.onclick = () => setTheme(document.documentElement.dataset.theme !== 'dark');

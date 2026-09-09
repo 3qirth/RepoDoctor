@@ -53,3 +53,22 @@ code {font:13px/1.6 monospace;display:block;margin-top:4px}
 dl {display:grid;grid-template-columns:1fr auto;gap:5px}
 dd {margin:0;font-weight:600;max-width:110px}
 footer.bar {padding:24px 0 32px;border-top:1px solid var(--line);font-size:13px}
+
+:root[data-theme=dark] {color-scheme:dark;--bg:#101819;--card:#192526;--ink:#eff8f6;--soft:#acbfc1;--line:#314446;--accent:#68dac2;--ring:#40c8ae}
+@media(max-width:850px) {
+  .overview {grid-template-columns:1fr}
+  .overview>.panel {padding:20px}
+}
+@media(max-width:590px) {
+  .finding summary {grid-template-columns:1fr auto;gap:10px;padding:16px}
+  .finding summary div {grid-row:2;grid-column:1/-1}
+  .badge {justify-self:start}
+  .answer {padding:0 16px 16px}
+  .key {display:grid;grid-template-columns:1fr 1fr}
+  .score {gap:14px}
+  .ring {width:94px;height:94px;padding:7px}
+  .ring b {font-size:29px}
+  input {width:100%}
+  button {padding:7px 10px}
+  .eyebrow {margin-top:28px}
+}

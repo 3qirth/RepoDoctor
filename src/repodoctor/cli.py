@@ -1,11 +1,20 @@
+from contextlib import nullcontext
+from enum import StrEnum
+from io import StringIO
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, NoReturn
 
 import typer
 from rich.console import Console
 
 from . import CREDIT, __version__
 from .config import CONFIG, EXAMPLE, Settings, load
+from .dashboard import dashboard
+from .engine import scan as inspect_tree
+from .formats import as_json, sarif
+from .models import Report, Severity
+from .reports import markdown, terminal
+from .score import fails
 
 app = typer.Typer(
     no_args_is_help=True,
@@ -21,7 +30,7 @@ Directory = Annotated[
 ]
 
 
-def failure(message: str) -> None:
+def failure(message: str) -> NoReturn:
     err.print("Error: " + message, style="red", markup=False)
     raise typer.Exit(2)
 
@@ -64,3 +73,89 @@ def init(path: Directory = Path(".")) -> None:
 def config(path: Directory = Path(".")) -> None:
     """Show the effective policy as JSON."""
     typer.echo(policy(path).model_dump_json(indent=2))
+
+
+class Format(StrEnum):
+    terminal = "terminal"
+    json = "json"
+    html = "html"
+    markdown = "markdown"
+    sarif = "sarif"
+
+
+def render(report: Report, fmt: Format) -> str:
+    if fmt == Format.terminal:
+        buf = StringIO()
+        terminal(report, Console(file=buf, width=110))
+        return buf.getvalue()
+    return {
+        Format.json: as_json,
+        Format.html: dashboard,
+        Format.markdown: markdown,
+        Format.sarif: sarif,
+    }[fmt](report)
+
+
+def save(path: Path, text: str) -> None:
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+        stream.write(text)
+
+
+@app.command()
+def scan(
+    path: Directory = Path("."),
+    fmt: Annotated[
+        Format, typer.Option("--format", "-f", help="Select the report format.")
+    ] = Format.terminal,
+    output: Annotated[
+        Path | None, typer.Option("--output", "-o", help="Write to a new file.")
+    ] = None,
+    fail_on: Annotated[
+        Severity | None, typer.Option("--fail-on", help="Exit 1 at or above this severity.")
+    ] = None,
+    offline: Annotated[
+        bool,
+        typer.Option("--offline/--online", help="Use --online to query PyPI, npm and OSV."),
+    ] = True,
+    plugin: Annotated[
+        list[str] | None,
+        typer.Option("--plugin", help="Run a trusted installed analyzer. Repeatable."),
+    ] = None,
+    defaults: Annotated[
+        bool, typer.Option("--defaults", help="Ignore repository policy and run all built-ins.")
+    ] = False,
+    pager: Annotated[
+        bool, typer.Option("--pager", help="Page an interactive terminal report.")
+    ] = False,
+) -> None:
+    """Scan a directory. Only explicit output options create files."""
+    settings = Settings() if defaults else policy(path)
+    console = Console()
+    if pager and (fmt != Format.terminal or output or not console.is_terminal):
+        failure("The pager requires an interactive terminal report.")
+    try:
+        with err.status("Indexing files") if err.is_terminal else nullcontext() as status:
+            report = inspect_tree(
+                path,
+                settings=settings,
+                offline=offline,
+                extra=plugin,
+                progress=(lambda name: status.update("Checking " + name)) if status else None,
+            )
+        if output:
+            save(output, render(report, fmt))
+        elif fmt == Format.terminal:
+            with console.pager() if pager else nullcontext():
+                terminal(report, console)
+        else:
+            typer.echo(render(report, fmt), nl=False)
+    except FileExistsError:
+        failure("Output already exists. Choose a new path.")
+    except OSError:
+        failure("Cannot read the repository or write the requested output.")
+    except ValueError:
+        failure("Invalid policy, ignore pattern or plugin. Check analyzer names and paths.")
+    if any("Analyzer failed." in reason for c in report.checks for reason in c.unknowns):
+        raise typer.Exit(2)
+    if fails(report.findings, fail_on or settings.fail_on):
+        raise typer.Exit(1)

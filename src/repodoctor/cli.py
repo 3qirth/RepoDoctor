@@ -110,6 +110,10 @@ def scan(
     output: Annotated[
         Path | None, typer.Option("--output", "-o", help="Write to a new file.")
     ] = None,
+    bundle: Annotated[
+        Path | None,
+        typer.Option("--bundle", help="Write all four export formats to a new directory."),
+    ] = None,
     fail_on: Annotated[
         Severity | None, typer.Option("--fail-on", help="Exit 1 at or above this severity.")
     ] = None,
@@ -131,6 +135,8 @@ def scan(
     """Scan a directory. Only explicit output options create files."""
     settings = Settings() if defaults else policy(path)
     console = Console()
+    if bundle and (output or pager or fmt != Format.terminal):
+        failure("Use --bundle by itself for all export formats.")
     if pager and (fmt != Format.terminal or output or not console.is_terminal):
         failure("The pager requires an interactive terminal report.")
     try:
@@ -142,7 +148,16 @@ def scan(
                 extra=plugin,
                 progress=(lambda name: status.update("Checking " + name)) if status else None,
             )
-        if output:
+        if bundle:
+            bundle.mkdir()
+            for kind, ext in (
+                (Format.json, "json"),
+                (Format.html, "html"),
+                (Format.markdown, "md"),
+                (Format.sarif, "sarif"),
+            ):
+                save(bundle / ("report." + ext), render(report, kind))
+        elif output:
             save(output, render(report, fmt))
         elif fmt == Format.terminal:
             with console.pager() if pager else nullcontext():

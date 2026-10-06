@@ -53,5 +53,4 @@ def analyze(w: Workspace) -> Check:
                     path,
                 )
 
-
     return check

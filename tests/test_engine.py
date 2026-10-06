@@ -33,6 +33,7 @@ def test_plugin(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     )
     monkeypatch.setitem(engine.BUILTINS, "docs", broken)
     report = engine.scan(tmp_path, settings=Settings(analyzers=["docs"]), extra=["custom"])
+    assert report.checks[0].failed
     assert report.checks[0].unknowns
     assert "sensitive exception" not in report.model_dump_json()
     assert report.checks[1].facts["Count"] == 0

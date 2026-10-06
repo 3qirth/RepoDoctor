@@ -24,6 +24,7 @@ class Finding(BaseModel):
 
 
 class Check(BaseModel):
+    failed: bool = False
     name: str = Field(pattern=r"^[a-z][a-z0-9_-]*$")
     findings: list[Finding] = Field(default_factory=list)
     facts: dict[str, str | int | float] = Field(default_factory=dict)

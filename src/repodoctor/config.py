@@ -1,7 +1,7 @@
 import tomllib
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .models import Severity
 
@@ -23,6 +23,13 @@ class Settings(BaseModel):
     max_file_bytes: int = Field(default=1048576, ge=1024, le=8388608)
     complexity: int = Field(default=10, ge=1, le=100)
 
+    @field_validator("analyzers")
+    @classmethod
+    def known(cls, names: list[str]) -> list[str]:
+        if set(names) - set(DEFAULT_CHECKS) or len(names) != len(set(names)):
+            raise ValueError("Choose distinct built-in analyzers.")
+        return names
+
 
 def load(root: Path) -> Settings:
     path = root / CONFIG
@@ -34,5 +41,5 @@ def load(root: Path) -> Settings:
         raise ValueError("Config must be a regular file under 64 KiB.")
     try:
         return Settings.model_validate(tomllib.loads(path.read_text(encoding="utf-8")))
-    except (ValueError, ValidationError) as error:
+    except (ValueError, RecursionError) as error:
         raise ValueError(f"Invalid {CONFIG}. Check TOML syntax, keys and limits.") from error

@@ -53,7 +53,15 @@ def analyze(w: Workspace) -> Check:
         return result
     try:
         log = git(
-            w, "log", "--no-patch", "--no-notes", "--format=%ct%x09%ae", "-n", "1000", "HEAD"
+            w,
+            "log",
+            "--no-patch",
+            "--no-notes",
+            "--no-show-signature",
+            "--format=%ct%x09%ae",
+            "-n",
+            "1000",
+            "HEAD",
         )
         records = [row.partition("\t") for row in log.splitlines()]
         latest = max(int(t) for t, _, _ in records)

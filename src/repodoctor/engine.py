@@ -1,3 +1,4 @@
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -39,6 +40,8 @@ def scan(
     policy = settings or load(root)
     if set(policy.analyzers) - BUILTINS.keys():
         raise ValueError("Unknown analyzer. Plugins must be enabled explicitly with --plugin.")
+    if any(not re.fullmatch(r"[a-z][a-z0-9_-]*", name) for name in extra or []):
+        raise ValueError("Invalid plugin name.")
     custom = plugins(extra or [])
     if custom.keys() & BUILTINS.keys():
         raise ValueError("A plugin cannot replace a built-in check.")
@@ -54,7 +57,9 @@ def scan(
             if result.name != name or any(f.analyzer != name for f in result.findings):
                 raise ValueError
         except Exception:
-            result = Check(name=name, unknowns=["Analyzer failed. Results unavailable."])
+            result = Check(
+                name=name, failed=True, unknowns=["Analyzer failed. Results unavailable."]
+            )
         checks.append(result)
     findings = sorted(
         (f for c in checks for f in c.findings),

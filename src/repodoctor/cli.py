@@ -170,7 +170,7 @@ def scan(
         failure("Cannot read the repository or write the requested output.")
     except ValueError:
         failure("Invalid policy, ignore pattern or plugin. Check analyzer names and paths.")
-    if any("Analyzer failed." in reason for c in report.checks for reason in c.unknowns):
+    if any(c.failed for c in report.checks):
         raise typer.Exit(2)
     if fails(report.findings, fail_on or settings.fail_on):
         raise typer.Exit(1)

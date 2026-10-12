@@ -23,7 +23,7 @@ def analyze(w: Workspace) -> Check:
     if len(found) > len(pins):
         check.unknown("Checked only the first 50 distinct pins.")
     with (
-        httpx.Client(timeout=5, follow_redirects=False, trust_env=False) as client,
+        httpx.Client(timeout=5, follow_redirects=False) as client,
         ThreadPoolExecutor(max_workers=6) as pool,
     ):
         updates = pool.map(partial(latest, client), pins)

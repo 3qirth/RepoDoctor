@@ -1,0 +1,60 @@
+name: RepoDoctor
+description: Scan the checked-out tree, summarize findings and publish reports
+author: 3qirth
+inputs:
+  fail-on:
+    description: Minimum severity for a failed run
+    default: high
+  upload-sarif:
+    description: Upload findings to GitHub code scanning
+    default: "false"
+  artifact-name:
+    description: Unique artifact name within this workflow
+    default: repodoctor-reports
+  online:
+    description: Send exact dependency coordinates to PyPI, npm and OSV
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+      with:
+        python-version: "3.12"
+    - name: Install from the action directory and inspect the checkout
+      id: inspect
+      shell: bash
+      env:
+        THRESHOLD: ${{ inputs.fail-on }}
+        ONLINE: ${{ inputs.online }}
+      run: |
+        set -euo pipefail
+        work=$(mktemp -d "$RUNNER_TEMP/repodoctor.XXXXXXXX")
+        cd "$work"
+        python -I -m venv env
+        py="$work/env/bin/python"
+        if [[ "$RUNNER_OS" == Windows ]]; then py="$work/env/Scripts/python.exe"; fi
+        "$py" -I -m pip install --disable-pip-version-check "$GITHUB_ACTION_PATH"
+        mode=--offline
+        if [[ "$ONLINE" == true ]]; then mode=--online; fi
+        status=0
+        "$py" -I -m repodoctor scan "$GITHUB_WORKSPACE" --defaults "$mode" --bundle reports --fail-on "$THRESHOLD" || status=$?
+        if [[ ! -s reports/report.md ]]; then exit 2; fi
+        head -c 900000 reports/report.md >> "$GITHUB_STEP_SUMMARY"
+        echo "dir=$(pwd -W 2>/dev/null || pwd)/reports" >> "$GITHUB_OUTPUT"
+        echo "status=$status" >> "$GITHUB_OUTPUT"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ steps.inspect.outputs.dir }}
+        if-no-files-found: error
+        retention-days: 7
+    - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
+      if: inputs.upload-sarif == 'true'
+      with:
+        sarif_file: ${{ steps.inspect.outputs.dir }}/report.sarif
+        category: repodoctor
+    - name: Enforce policy
+      shell: bash
+      env:
+        STATUS: ${{ steps.inspect.outputs.status }}
+      run: exit "$STATUS"

@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "RepoDoctor",
+          "version": "0.1.0",
+          "rules": [
+            {
+              "id": "secrets.credential",
+              "shortDescription": {
+                "text": "secrets / credential"
+              },
+              "properties": {
+                "tags": [
+                  "secrets"
+                ]
+              }
+            },
+            {
+              "id": "docs.missing-license",
+              "shortDescription": {
+                "text": "docs / missing-license"
+              },
+              "properties": {
+                "tags": [
+                  "docs"
+                ]
+              }
+            },
+            {
+              "id": "docs.missing-contributing",
+              "shortDescription": {
+                "text": "docs / missing-contributing"
+              },
+              "properties": {
+                "tags": [
+                  "docs"
+                ]
+              }
+            },
+            {
+              "id": "docs.missing-security",
+              "shortDescription": {
+                "text": "docs / missing-security"
+              },
+              "properties": {
+                "tags": [
+                  "docs"
+                ]
+              }
+            },
+            {
+              "id": "ci.pin",
+              "shortDescription": {
+                "text": "ci / pin"
+              },
+              "properties": {
+                "tags": [
+                  "ci"
+                ]
+              }
+            },
+            {
+              "id": "quality.bare-except",
+              "shortDescription": {
+                "text": "quality / bare-except"
+              },
+              "properties": {
+                "tags": [
+                  "quality"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "secrets.credential",
+          "level": "error",
+          "message": {
+            "text": "Possible credential (redacted). Anyone with access to this file could copy a live credential. Verify privately. Revoke exposed credentials, rotate them and use a secret store."
+          },
+          "properties": {
+            "severity": "high",
+            "analyzer": "secrets",
+            "deduction": 10
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "orchard/settings.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "docs.missing-license",
+          "level": "warning",
+          "message": {
+            "text": "License missing. Reuse rights are unclear without a license. Choose a license and add its full text at the root."
+          },
+          "properties": {
+            "severity": "medium",
+            "analyzer": "docs",
+            "deduction": 4
+          }
+        },
+        {
+          "ruleId": "docs.missing-contributing",
+          "level": "note",
+          "message": {
+            "text": "Contributing guide missing. Contributors need setup and review instructions. Document the local test command and pull request process."
+          },
+          "properties": {
+            "severity": "low",
+            "analyzer": "docs",
+            "deduction": 1
+          }
+        },
+        {
+          "ruleId": "docs.missing-security",
+          "level": "note",
+          "message": {
+            "text": "Security policy missing. A private disclosure route helps avoid public leaks. Describe supported versions and a private reporting channel."
+          },
+          "properties": {
+            "severity": "low",
+            "analyzer": "docs",
+            "deduction": 1
+          }
+        },
+        {
+          "ruleId": "ci.pin",
+          "level": "note",
+          "message": {
+            "text": "Action uses a mutable reference. A tag or branch can point to new code without review. Pin the action to a reviewed commit SHA."
+          },
+          "properties": {
+            "severity": "low",
+            "analyzer": "ci",
+            "deduction": 1
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".github/workflows/test.yml"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "quality.bare-except",
+          "level": "note",
+          "message": {
+            "text": "Bare exception handler. This can intercept shutdown signals. Catch specific exceptions and preserve context."
+          },
+          "properties": {
+            "severity": "low",
+            "analyzer": "quality",
+            "deduction": 1
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "orchard/harvest.py"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "healthScore": 82,
+        "skipped": {},
+        "unknowns": [
+          "Offline. Registry versions and vulnerabilities unknown.",
+          "No readable coverage report.",
+          "No local Git directory at scan root."
+        ]
+      }
+    }
+  ]
+}

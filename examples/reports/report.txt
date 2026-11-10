@@ -1,0 +1,41 @@
+RepoDoctor  /  orchard    82/100
+6 files · 7 checks · 6 findings
+┏━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Severity  ┃ Location                   ┃ Finding and next step                                             ┃
+┡━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ high −10  │ orchard/settings.py:1      │ Possible credential (redacted)                                    │
+│           │                            │ Anyone with access to this file could copy a live credential.     │
+│           │                            │ Verify privately. Revoke exposed credentials, rotate them and use │
+│           │                            │ a secret store.                                                   │
+│           │                            │ secrets.credential                                                │
+│ medium −4 │ Repository                 │ License missing                                                   │
+│           │                            │ Reuse rights are unclear without a license.                       │
+│           │                            │ Choose a license and add its full text at the root.               │
+│           │                            │ docs.missing-license                                              │
+│ low −1    │ Repository                 │ Contributing guide missing                                        │
+│           │                            │ Contributors need setup and review instructions.                  │
+│           │                            │ Document the local test command and pull request process.         │
+│           │                            │ docs.missing-contributing                                         │
+│ low −1    │ Repository                 │ Security policy missing                                           │
+│           │                            │ A private disclosure route helps avoid public leaks.              │
+│           │                            │ Describe supported versions and a private reporting channel.      │
+│           │                            │ docs.missing-security                                             │
+│ low −1    │ .github/workflows/test.yml │ Action uses a mutable reference                                   │
+│           │                            │ A tag or branch can point to new code without review.             │
+│           │                            │ Pin the action to a reviewed commit SHA.                          │
+│           │                            │ ci.pin                                                            │
+│ low −1    │ orchard/harvest.py:4       │ Bare exception handler                                            │
+│           │                            │ This can intercept shutdown signals.                              │
+│           │                            │ Catch specific exceptions and preserve context.                   │
+│           │                            │ quality.bare-except                                               │
+└───────────┴────────────────────────────┴───────────────────────────────────────────────────────────────────┘
+secrets · Text files inspected: 6
+dependencies · Manifests: 1 · Distinct pins: 1
+docs · README: README.md
+quality · Python files: 3 · Functions: 2
+testing · Test files: 1 · Frameworks: pytest
+ci · Workflows: 1
+maintenance · Top-level directories: 3 · Root files: 2
+dependencies: Offline. Registry versions and vulnerabilities unknown.
+testing: No readable coverage report.
+maintenance: No local Git directory at scan root.

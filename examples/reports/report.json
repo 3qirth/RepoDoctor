@@ -1,0 +1,145 @@
+{
+  "schema_version": 1,
+  "version": "0.1.0",
+  "repository": "orchard",
+  "files": 6,
+  "offline": true,
+  "checks": [
+    {
+      "failed": false,
+      "name": "secrets",
+      "facts": {
+        "Text files inspected": 6
+      },
+      "unknowns": []
+    },
+    {
+      "failed": false,
+      "name": "dependencies",
+      "facts": {
+        "Manifests": 1,
+        "Distinct pins": 1
+      },
+      "unknowns": [
+        "Offline. Registry versions and vulnerabilities unknown."
+      ]
+    },
+    {
+      "failed": false,
+      "name": "docs",
+      "facts": {
+        "README": "README.md"
+      },
+      "unknowns": []
+    },
+    {
+      "failed": false,
+      "name": "quality",
+      "facts": {
+        "Python files": 3,
+        "Functions": 2
+      },
+      "unknowns": []
+    },
+    {
+      "failed": false,
+      "name": "testing",
+      "facts": {
+        "Test files": 1,
+        "Frameworks": "pytest"
+      },
+      "unknowns": [
+        "No readable coverage report."
+      ]
+    },
+    {
+      "failed": false,
+      "name": "ci",
+      "facts": {
+        "Workflows": 1
+      },
+      "unknowns": []
+    },
+    {
+      "failed": false,
+      "name": "maintenance",
+      "facts": {
+        "Top-level directories": 3,
+        "Root files": 2
+      },
+      "unknowns": [
+        "No local Git directory at scan root."
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "analyzer": "secrets",
+      "rule": "secrets.credential",
+      "severity": "high",
+      "description": "Possible credential (redacted)",
+      "explanation": "Anyone with access to this file could copy a live credential.",
+      "remediation": "Verify privately. Revoke exposed credentials, rotate them and use a secret store.",
+      "path": "orchard/settings.py",
+      "line": 1,
+      "deduction": 10
+    },
+    {
+      "analyzer": "docs",
+      "rule": "docs.missing-license",
+      "severity": "medium",
+      "description": "License missing",
+      "explanation": "Reuse rights are unclear without a license.",
+      "remediation": "Choose a license and add its full text at the root.",
+      "path": null,
+      "line": null,
+      "deduction": 4
+    },
+    {
+      "analyzer": "docs",
+      "rule": "docs.missing-contributing",
+      "severity": "low",
+      "description": "Contributing guide missing",
+      "explanation": "Contributors need setup and review instructions.",
+      "remediation": "Document the local test command and pull request process.",
+      "path": null,
+      "line": null,
+      "deduction": 1
+    },
+    {
+      "analyzer": "docs",
+      "rule": "docs.missing-security",
+      "severity": "low",
+      "description": "Security policy missing",
+      "explanation": "A private disclosure route helps avoid public leaks.",
+      "remediation": "Describe supported versions and a private reporting channel.",
+      "path": null,
+      "line": null,
+      "deduction": 1
+    },
+    {
+      "analyzer": "ci",
+      "rule": "ci.pin",
+      "severity": "low",
+      "description": "Action uses a mutable reference",
+      "explanation": "A tag or branch can point to new code without review.",
+      "remediation": "Pin the action to a reviewed commit SHA.",
+      "path": ".github/workflows/test.yml",
+      "line": null,
+      "deduction": 1
+    },
+    {
+      "analyzer": "quality",
+      "rule": "quality.bare-except",
+      "severity": "low",
+      "description": "Bare exception handler",
+      "explanation": "This can intercept shutdown signals.",
+      "remediation": "Catch specific exceptions and preserve context.",
+      "path": "orchard/harvest.py",
+      "line": 4,
+      "deduction": 1
+    }
+  ],
+  "score": 82,
+  "skipped": {}
+}

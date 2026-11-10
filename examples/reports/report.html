@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>orchard · RepoDoctor</title>
+<style>* {box-sizing:border-box}
+:root {--bg:#f4f6f7;--card:white;--ink:#172a2c;--soft:#51676c;--line:#dae3e4;--accent:#087461;--ring:#1fa68a;color-scheme:light}
+body {margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
+.wrap {width:min(1080px,92%);margin:auto}
+.bar,.logo,.score,.key,nav {display:flex;align-items:center;gap:12px}
+.bar,.key {justify-content:space-between;flex-wrap:wrap}
+header {background:var(--card);border-bottom:1px solid var(--line);padding:16px 0}
+.logo {font-size:20px;letter-spacing:-.7px}
+h1,h2,p {margin:0}
+h1 {font-size:clamp(32px,5vw,46px);letter-spacing:-.045em;line-height:1.24;margin:6px 0}
+h2 {font-size:21px;letter-spacing:-.03em}
+p,small,code,footer {color:var(--soft)}
+.eyebrow {color:var(--accent);text-transform:uppercase;letter-spacing:2px;font:bold 12px monospace;margin-top:44px}
+.panel {background:var(--card);border:1px solid var(--line);border-radius:16px}
+section {margin:36px 0}
+.overview,.checks {display:grid;grid-template-columns:1fr 1.15fr;gap:18px;margin:26px 0 16px}
+.overview>.panel {padding:26px}
+.score {gap:24px}
+.ring {background:conic-gradient(var(--ring) var(--score),var(--line) 0);border-radius:50%;padding:10px;width:126px;height:126px;flex-shrink:0}
+.ring div {background:var(--card);height:100%;border-radius:50%;display:grid;align-content:center;text-align:center}
+.ring b {font-size:36px;line-height:1.1;letter-spacing:-2px}
+summary {cursor:pointer;font-weight:600}
+.score summary {color:var(--accent);margin-top:10px;font-size:14px}
+.critical {--tone:#c53257}
+.high {--tone:#c95120}
+.medium {--tone:#b1810c}
+.low {--tone:#397bc3}
+.stack {display:flex;background:var(--line);height:14px;border-radius:5px;overflow:hidden;margin:26px 0 18px}
+.stack span,i {background:var(--tone)}
+i {display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.key {font-size:14px}
+.limits,.checks details {padding:16px 22px}
+.limits {color:var(--soft)}
+button,input {font:inherit;font-size:14px;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 14px}
+button {cursor:pointer;font-weight:550}
+button:hover,input:focus {border-color:var(--accent)}
+button[aria-pressed=true] {background:var(--ink);color:var(--card)}
+input {width:min(100%,290px)}
+nav {flex-wrap:wrap;margin:18px 0;gap:8px}
+.finding+.finding {border-top:1px solid var(--line)}
+.finding summary {padding:19px 22px;display:grid;grid-template-columns:92px 1fr auto;align-items:center;gap:16px}
+.finding summary::-webkit-details-marker {display:none}
+.finding summary b {color:var(--soft);font-size:14px}
+.finding summary b:after {content:"＋";margin-left:18px}
+.finding[open] summary b:after {content:"−"}
+.badge {font-size:12px;text-transform:capitalize;border-radius:6px;padding:3px 8px;background:color-mix(in srgb,var(--tone) 12%,transparent);border-left:3px solid var(--tone)}
+code {font:13px/1.6 monospace;display:block;margin-top:4px}
+.answer {padding:0 36px 22px 130px}
+.answer p {margin-bottom:8px}
+.answer strong {color:var(--accent);margin-right:8px}
+#empty {padding:22px}
+.checks {grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));align-items:start;gap:10px;margin-top:16px}
+dl {display:grid;grid-template-columns:1fr auto;gap:5px}
+dd {margin:0;font-weight:600;max-width:110px}
+footer.bar {padding:24px 0 32px;border-top:1px solid var(--line);font-size:13px}
+
+:root[data-theme=dark] {color-scheme:dark;--bg:#101819;--card:#192526;--ink:#eff8f6;--soft:#acbfc1;--line:#314446;--accent:#68dac2;--ring:#40c8ae}
+@media(max-width:850px) {
+  .overview {grid-template-columns:1fr}
+  .overview>.panel {padding:20px}
+}
+@media(max-width:590px) {
+  .finding summary {grid-template-columns:1fr auto;gap:10px;padding:16px}
+  .finding summary div {grid-row:2;grid-column:1/-1}
+  .badge {justify-self:start}
+  .answer {padding:0 16px 16px}
+  .key {display:grid;grid-template-columns:1fr 1fr}
+  .score {gap:14px}
+  .ring {width:94px;height:94px;padding:7px}
+  .ring b {font-size:29px}
+  input {width:100%}
+  button {padding:7px 10px}
+  .eyebrow {margin-top:28px}
+}</style>
+</head>
+<body>
+<header><div class="wrap bar">
+  <strong class="logo"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#087d69"/><path d="M4 17h6l4-9 5 16 3-7h6" stroke="white" fill="none" stroke-width="2.5" stroke-linejoin="round"/></svg>RepoDoctor</strong>
+  <button id="theme" type="button" aria-label="Toggle dark mode">Dark mode</button>
+</div></header>
+<main class="wrap">
+<p class="eyebrow">Repository health</p>
+<h1>orchard</h1>
+<p>6 files indexed &nbsp; / &nbsp; 7 analyzers &nbsp; / &nbsp; Offline scan</p>
+<section class="overview">
+  <div class="score panel">
+    <div class="ring" style="--score:82%"><div><b>82</b><small>of 100</small></div></div>
+    <div><h2>Health score</h2><p>Based on observed findings.</p>
+    <details><summary>Scoring rules</summary><p>Start at 100. Subtract 20 per critical, 10 per high, 4 per medium, 1 per low. Minimum 0. Unknowns carry no penalty.</p></details></div>
+  </div>
+  <div class="panel distribution"><h2>6 findings</h2>
+    <div class="stack"><span class="critical" style="flex:0"></span><span class="high" style="flex:1"></span><span class="medium" style="flex:1"></span><span class="low" style="flex:4"></span></div>
+    <div class="key"><span class="critical"><i></i>Critical <b>0</b></span><span class="high"><i></i>High <b>1</b></span><span class="medium"><i></i>Medium <b>1</b></span><span class="low"><i></i>Low <b>4</b></span></div>
+  </div>
+</section>
+<details class="panel limits"><summary>Scan limits (3)</summary><ul><li>dependencies: Offline. Registry versions and vulnerabilities unknown.</li><li>testing: No readable coverage report.</li><li>maintenance: No local Git directory at scan root.</li></ul></details>
+<section>
+<div class="bar"><h2>Findings <small id="count" aria-live="polite"></small></h2>
+  <input id="query" type="search" aria-label="Search findings" placeholder="Search files, rules, fixes…">
+</div>
+<nav aria-label="Filter by severity">
+  <button type="button" data-level="" aria-pressed="true">All 6</button>
+  <button type="button" data-level="critical" aria-pressed="false">Critical 0</button><button type="button" data-level="high" aria-pressed="false">High 1</button><button type="button" data-level="medium" aria-pressed="false">Medium 1</button><button type="button" data-level="low" aria-pressed="false">Low 4</button>
+</nav>
+<div class="panel results">
+
+  <details class="finding high" data-severity="high">
+    <summary><span class="badge">high</span><div><strong>Possible credential (redacted)</strong><code>orchard/settings.py:1 · secrets.credential</code></div><b>−10</b></summary>
+    <div class="answer"><p>Anyone with access to this file could copy a live credential.</p><strong>Next step</strong> Verify privately. Revoke exposed credentials, rotate them and use a secret store.</div>
+  </details>
+
+  <details class="finding medium" data-severity="medium">
+    <summary><span class="badge">medium</span><div><strong>License missing</strong><code>Repository · docs.missing-license</code></div><b>−4</b></summary>
+    <div class="answer"><p>Reuse rights are unclear without a license.</p><strong>Next step</strong> Choose a license and add its full text at the root.</div>
+  </details>
+
+  <details class="finding low" data-severity="low">
+    <summary><span class="badge">low</span><div><strong>Contributing guide missing</strong><code>Repository · docs.missing-contributing</code></div><b>−1</b></summary>
+    <div class="answer"><p>Contributors need setup and review instructions.</p><strong>Next step</strong> Document the local test command and pull request process.</div>
+  </details>
+
+  <details class="finding low" data-severity="low">
+    <summary><span class="badge">low</span><div><strong>Security policy missing</strong><code>Repository · docs.missing-security</code></div><b>−1</b></summary>
+    <div class="answer"><p>A private disclosure route helps avoid public leaks.</p><strong>Next step</strong> Describe supported versions and a private reporting channel.</div>
+  </details>
+
+  <details class="finding low" data-severity="low">
+    <summary><span class="badge">low</span><div><strong>Action uses a mutable reference</strong><code>.github/workflows/test.yml · ci.pin</code></div><b>−1</b></summary>
+    <div class="answer"><p>A tag or branch can point to new code without review.</p><strong>Next step</strong> Pin the action to a reviewed commit SHA.</div>
+  </details>
+
+  <details class="finding low" data-severity="low">
+    <summary><span class="badge">low</span><div><strong>Bare exception handler</strong><code>orchard/harvest.py:4 · quality.bare-except</code></div><b>−1</b></summary>
+    <div class="answer"><p>This can intercept shutdown signals.</p><strong>Next step</strong> Catch specific exceptions and preserve context.</div>
+  </details>
+
+<p id="empty" hidden>No matches. Try another filter.</p>
+</div>
+</section>
+<section><h2>Analyzer details</h2><div class="checks">
+<details class="panel"><summary>Secrets · 1</summary>
+<dl><dt>Text files inspected</dt><dd>6</dd></dl>
+
+
+</details><details class="panel"><summary>Dependencies · 0</summary>
+<dl><dt>Manifests</dt><dd>1</dd><dt>Distinct pins</dt><dd>1</dd></dl>
+<p>Offline. Registry versions and vulnerabilities unknown.</p>
+
+</details><details class="panel"><summary>Docs · 3</summary>
+<dl><dt>README</dt><dd>README.md</dd></dl>
+
+
+</details><details class="panel"><summary>Quality · 1</summary>
+<dl><dt>Python files</dt><dd>3</dd><dt>Functions</dt><dd>2</dd></dl>
+
+
+</details><details class="panel"><summary>Testing · 0</summary>
+<dl><dt>Test files</dt><dd>1</dd><dt>Frameworks</dt><dd>pytest</dd></dl>
+<p>No readable coverage report.</p>
+
+</details><details class="panel"><summary>Ci · 1</summary>
+<dl><dt>Workflows</dt><dd>1</dd></dl>
+
+
+</details><details class="panel"><summary>Maintenance · 0</summary>
+<dl><dt>Top-level directories</dt><dd>3</dd><dt>Root files</dt><dd>2</dd></dl>
+<p>No local Git directory at scan root.</p>
+
+</details>
+</div></section>
+</main>
+<footer class="wrap bar">RepoDoctor 0.1.0 <span>Built by 3qirth</span></footer>
+<script>const query = document.querySelector('#query');
+const buttons = document.querySelectorAll('button[data-level]');
+const findings = [...document.querySelectorAll('.finding')];
+let level = '';
+function filter() {
+  const term = query.value.toLowerCase().trim();
+  let visible = 0;
+  for (const row of findings) {
+    row.hidden = (level && level !== row.dataset.severity) || !row.textContent.toLowerCase().includes(term);
+    if (!row.hidden) visible++;
+  }
+  document.querySelector('#empty').hidden = visible > 0;
+  document.querySelector('#count').textContent = visible + ' of ' + findings.length;
+}
+for (const button of buttons) {
+  button.onclick = () => {
+    level = button.dataset.level;
+    for (const other of buttons) other.setAttribute('aria-pressed', String(button === other));
+    filter();
+  };
+}
+query.addEventListener('input', filter);
+filter();
+
+const theme = document.querySelector('#theme');
+function setTheme(dark) {
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  theme.textContent = dark ? 'Light mode' : 'Dark mode';
+  theme.setAttribute('aria-pressed', String(dark));
+}
+setTheme(window.matchMedia('(prefers-color-scheme: dark)').matches);
+theme.onclick = () => setTheme(document.documentElement.dataset.theme !== 'dark');</script>
+</body></html>

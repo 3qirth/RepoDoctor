@@ -1,0 +1,5 @@
+analyzers = ["secrets", "dependencies", "docs", "quality", "testing", "ci", "maintenance"]
+exclude = ["vendor/", "generated/"]
+fail_on = "high"
+max_file_bytes = 1048576
+complexity = 10

@@ -1,0 +1,22 @@
+name: Bug report
+description: Report a crash, incorrect finding or missing result
+body:
+  - type: input
+    id: version
+    attributes:
+      label: RepoDoctor version, Python and OS
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps and minimal synthetic input
+      description: Remove secrets, private paths and personal data.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and actual results
+    validations:
+      required: true

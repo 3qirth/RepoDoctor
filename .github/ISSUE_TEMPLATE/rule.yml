@@ -1,0 +1,15 @@
+name: Rule proposal
+description: Suggest a repository check
+body:
+  - type: textarea
+    id: evidence
+    attributes:
+      label: What evidence should trigger this rule?
+    validations:
+      required: true
+  - type: textarea
+    id: advice
+    attributes:
+      label: Remediation and false positives to avoid
+    validations:
+      required: true

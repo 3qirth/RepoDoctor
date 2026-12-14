@@ -101,6 +101,48 @@ def save(path: Path, text: str) -> None:
         stream.write(text)
 
 
+def validate_output(
+    console: Console, fmt: Format, output: Path | None, bundle: Path | None, pager: bool
+) -> None:
+    if bundle and (output or pager or fmt != Format.terminal):
+        failure("Use --bundle by itself for all export formats.")
+    if pager and (fmt != Format.terminal or output or not console.is_terminal):
+        failure("The pager requires an interactive terminal report.")
+
+
+def emit(
+    report: Report,
+    console: Console,
+    fmt: Format,
+    output: Path | None,
+    bundle: Path | None,
+    pager: bool,
+) -> None:
+    if bundle:
+        bundle.mkdir()
+        for kind, ext in (
+            (Format.json, "json"),
+            (Format.html, "html"),
+            (Format.markdown, "md"),
+            (Format.sarif, "sarif"),
+        ):
+            save(bundle / ("report." + ext), render(report, kind))
+    elif output:
+        save(output, render(report, fmt))
+    elif fmt == Format.terminal:
+        with console.pager() if pager else nullcontext():
+            terminal(report, console)
+    else:
+        typer.echo(render(report, fmt), nl=False)
+
+
+def exit_status(report: Report, threshold: Severity | None) -> None:
+    if any(c.failed for c in report.checks):
+        raise typer.Exit(2)
+    if fails(report.findings, threshold):
+        raise typer.Exit(1)
+
+
 @app.command()
 def scan(
     path: Directory = Path("."),
@@ -135,10 +177,7 @@ def scan(
     """Scan a directory. Only explicit output options create files."""
     settings = Settings() if defaults else policy(path)
     console = Console()
-    if bundle and (output or pager or fmt != Format.terminal):
-        failure("Use --bundle by itself for all export formats.")
-    if pager and (fmt != Format.terminal or output or not console.is_terminal):
-        failure("The pager requires an interactive terminal report.")
+    validate_output(console, fmt, output, bundle, pager)
     try:
         with err.status("Indexing files") if err.is_terminal else nullcontext() as status:
             report = inspect_tree(
@@ -148,29 +187,11 @@ def scan(
                 extra=plugin,
                 progress=(lambda name: status.update("Checking " + name)) if status else None,
             )
-        if bundle:
-            bundle.mkdir()
-            for kind, ext in (
-                (Format.json, "json"),
-                (Format.html, "html"),
-                (Format.markdown, "md"),
-                (Format.sarif, "sarif"),
-            ):
-                save(bundle / ("report." + ext), render(report, kind))
-        elif output:
-            save(output, render(report, fmt))
-        elif fmt == Format.terminal:
-            with console.pager() if pager else nullcontext():
-                terminal(report, console)
-        else:
-            typer.echo(render(report, fmt), nl=False)
+        emit(report, console, fmt, output, bundle, pager)
     except FileExistsError:
         failure("Output already exists. Choose a new path.")
     except OSError:
         failure("Cannot read the repository or write the requested output.")
     except ValueError:
         failure("Invalid policy, ignore pattern or plugin. Check analyzer names and paths.")
-    if any(c.failed for c in report.checks):
-        raise typer.Exit(2)
-    if fails(report.findings, fail_on or settings.fail_on):
-        raise typer.Exit(1)
+    exit_status(report, fail_on or settings.fail_on)

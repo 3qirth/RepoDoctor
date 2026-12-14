@@ -77,6 +77,29 @@ class Workspace:
         self._misses.add(name)
         return None
 
+    def _rules(self, prefix: str, rules: Rules, children: list[os.DirEntry[str]]) -> Rules:
+        if any(e.name == ".gitignore" for e in children):
+            data = self.read(prefix + ".gitignore")
+            if data:
+                try:
+                    rules = [*rules, (prefix, GitIgnoreSpec.from_lines(data.splitlines()))]
+                except (ValueError, TypeError):
+                    self.skipped["invalid ignore file"] += 1
+        return rules
+
+    def _include(
+        self, entry: os.DirEntry[str], prefix: str, rules: Rules, exclude: GitIgnoreSpec
+    ) -> str | None:
+        if entry.name in SKIP:
+            return None
+        if entry.is_symlink() or unsafe(Path(entry.path)):
+            self.skipped["links"] += 1
+            return None
+        name = prefix + entry.name + ("/" if entry.is_dir(follow_symlinks=False) else "")
+        if exclude.match_file(name) or ignored(name, rules):
+            return None
+        return name
+
     def index(self) -> None:
         exclude = GitIgnoreSpec.from_lines(self.settings.exclude)
         pending: list[tuple[Path, Rules]] = [(self.root, [])]
@@ -93,25 +116,13 @@ class Workspace:
             except OSError:
                 self.skipped["unreadable"] += 1
                 continue
-            if any(e.name == ".gitignore" for e in children):
-                data = self.read(prefix + ".gitignore")
-                if data:
-                    try:
-                        rules = [*rules, (prefix, GitIgnoreSpec.from_lines(data.splitlines()))]
-                    except (ValueError, TypeError):
-                        self.skipped["invalid ignore file"] += 1
+            rules = self._rules(prefix, rules, children)
             for entry in children:
-                if entry.name in SKIP:
-                    continue
                 try:
-                    if unsafe(Path(entry.path)):
-                        self.skipped["links"] += 1
+                    name = self._include(entry, prefix, rules, exclude)
+                    if name is None:
                         continue
-                    folder = entry.is_dir(follow_symlinks=False)
-                    name = prefix + entry.name + ("/" if folder else "")
-                    if exclude.match_file(name) or ignored(name, rules):
-                        continue
-                    if folder:
+                    if name.endswith("/"):
                         pending.append((Path(entry.path), rules))
                     elif entry.is_file(follow_symlinks=False):
                         self.files.append(name)

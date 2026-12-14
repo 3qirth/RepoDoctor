@@ -37,6 +37,15 @@ def latest(client: httpx.Client, pin: Pin) -> str | None:
         return None
 
 
+def advisory_ids(row: dict) -> list[str]:
+    if not isinstance(row, dict) or row.get("next_page_token"):
+        raise ValueError
+    ids = [item["id"] for item in row.get("vulns", [])]
+    if not all(re.fullmatch(r"[a-zA-Z0-9_.-]{1,100}", key) for key in ids):
+        raise ValueError
+    return sorted(set(ids))
+
+
 def advisories(client: httpx.Client, pins: list[Pin]) -> list[list[str]] | None:
     queries = [
         {"package": {"ecosystem": pin.ecosystem, "name": pin.name}, "version": pin.version}
@@ -50,12 +59,7 @@ def advisories(client: httpx.Client, pins: list[Pin]) -> list[list[str]] | None:
             return None
         matches = []
         for row in rows:
-            if not isinstance(row, dict) or row.get("next_page_token"):
-                return None
-            ids = [item["id"] for item in row.get("vulns", [])]
-            if not all(re.fullmatch(r"[a-zA-Z0-9_.-]{1,100}", key) for key in ids):
-                return None
-            matches.append(sorted(set(ids)))
+            matches.append(advisory_ids(row))
         return matches
     except (httpx.HTTPError, ValueError, TypeError, KeyError, RecursionError):
         return None

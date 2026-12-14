@@ -29,18 +29,23 @@ DOCUMENTS = {
 }
 
 
+def locate(files: dict[str, str], key: str, names: tuple[str, ...]) -> list[str]:
+    dirs = ("",) if key == "license" else ("", ".github/", "docs/")
+    candidates = [
+        files[d + n + ext]
+        for d in dirs
+        for n in names
+        for ext in (".md", ".rst", ".txt", "", ".adoc")
+        if d + n + ext in files
+    ]
+    return candidates
+
+
 def analyze(w: Workspace) -> Check:
     result = Check(name="docs")
     files = {p.lower(): p for p in w.files}
     for key, (names, label, why, fix) in DOCUMENTS.items():
-        dirs = ("",) if key == "license" else ("", ".github/", "docs/")
-        candidates = [
-            files[d + n + ext]
-            for d in dirs
-            for n in names
-            for ext in (".md", ".rst", ".txt", "", ".adoc")
-            if d + n + ext in files
-        ]
+        candidates = locate(files, key, names)
         if not candidates:
             result.add(
                 "missing-" + key,

@@ -43,6 +43,37 @@ def git(w: Workspace, *args: str) -> str:
     return output.stdout.decode("utf-8", "replace").strip()
 
 
+def activity(w: Workspace, result: Check) -> None:
+    log = git(
+        w,
+        "log",
+        "--no-patch",
+        "--no-notes",
+        "--no-show-signature",
+        "--format=%ct%x09%ae",
+        "-n",
+        "1000",
+        "HEAD",
+    )
+    records = [row.partition("\t") for row in log.splitlines()]
+    latest = max(int(t) for t, _, _ in records)
+    result.facts["Latest commit (UTC)"] = datetime.fromtimestamp(latest, UTC).date().isoformat()
+    result.facts["Commits sampled"] = len(records)
+    recent = [email for t, _, email in records if 0 <= time.time() - int(t) <= 90 * 86400]
+    result.facts["Commits in last 90 days (sample)"] = len(recent)
+    result.facts["Author emails in last 90 days (count)"] = len(set(filter(None, recent)))
+    if git(w, "rev-parse", "--is-shallow-repository") == "true":
+        result.unknown("Shallow clone. History and release tags may be incomplete.")
+    elif time.time() - latest > 180 * 86400:
+        result.add(
+            "inactive",
+            "low",
+            "No commits in 180 days",
+            "Users may be unsure of maintenance status.",
+            "Document support status or archive the project if appropriate.",
+        )
+
+
 def analyze(w: Workspace) -> Check:
     result = Check(name="maintenance")
     result.facts["Top-level directories"] = len({p.split("/")[0] for p in w.files if "/" in p})
@@ -52,36 +83,7 @@ def analyze(w: Workspace) -> Check:
         result.unknown("No local Git directory at scan root.")
         return result
     try:
-        log = git(
-            w,
-            "log",
-            "--no-patch",
-            "--no-notes",
-            "--no-show-signature",
-            "--format=%ct%x09%ae",
-            "-n",
-            "1000",
-            "HEAD",
-        )
-        records = [row.partition("\t") for row in log.splitlines()]
-        latest = max(int(t) for t, _, _ in records)
-        result.facts["Latest commit (UTC)"] = (
-            datetime.fromtimestamp(latest, UTC).date().isoformat()
-        )
-        result.facts["Commits sampled"] = len(records)
-        recent = [email for t, _, email in records if 0 <= time.time() - int(t) <= 90 * 86400]
-        result.facts["Commits in last 90 days (sample)"] = len(recent)
-        result.facts["Author emails in last 90 days (count)"] = len(set(filter(None, recent)))
-        if git(w, "rev-parse", "--is-shallow-repository") == "true":
-            result.unknown("Shallow clone. History and release tags may be incomplete.")
-        elif time.time() - latest > 180 * 86400:
-            result.add(
-                "inactive",
-                "low",
-                "No commits in 180 days",
-                "Users may be unsure of maintenance status.",
-                "Document support status or archive the project if appropriate.",
-            )
+        activity(w, result)
         tags = git(
             w,
             "for-each-ref",

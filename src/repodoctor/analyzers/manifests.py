@@ -30,19 +30,23 @@ def python_pin(raw: str) -> Pin | None:
     return None
 
 
+def npm_pins(text: str) -> Iterator[Pin | None]:
+    data = json.loads(text)
+    for group in ("dependencies", "devDependencies", "optionalDependencies"):
+        for package, version in data.get(group, {}).items():
+            if (
+                re.fullmatch(r"(?:@[a-z0-9._-]+/)?[a-z0-9][a-z0-9._-]*", package)
+                and isinstance(version, str)
+                and re.fullmatch(r"\d+\.\d+\.\d+", version)
+            ):
+                yield Pin("npm", package, version)
+            else:
+                yield None
+
+
 def pins(name: str, text: str) -> Iterator[Pin | None]:
     if name == "package.json":
-        data = json.loads(text)
-        for group in ("dependencies", "devDependencies", "optionalDependencies"):
-            for package, version in data.get(group, {}).items():
-                if (
-                    re.fullmatch(r"(?:@[a-z0-9._-]+/)?[a-z0-9][a-z0-9._-]*", package)
-                    and isinstance(version, str)
-                    and re.fullmatch(r"\d+\.\d+\.\d+", version)
-                ):
-                    yield Pin("npm", package, version)
-                else:
-                    yield None
+        yield from npm_pins(text)
     elif name == "pyproject.toml":
         project = tomllib.loads(text).get("project", {})
         for group in (
@@ -63,6 +67,24 @@ def pins(name: str, text: str) -> Iterator[Pin | None]:
                     yield None
 
 
+def read_pins(name: str, path: str, text: str, check: Check, found: dict[Pin, str]) -> int:
+    unsupported = 0
+    try:
+        for pin in pins(name, text):
+            if (
+                pin is None
+                or len(pin.name) > 214
+                or len(pin.version) > 128
+                or TOKENS.search(pin.name)
+            ):
+                unsupported += 1
+            else:
+                found.setdefault(pin, path)
+    except (ValueError, TypeError, AttributeError, RecursionError):
+        check.unknown(f"Invalid manifest: {path}.")
+    return unsupported
+
+
 def collect(w: Workspace, check: Check) -> dict[Pin, str]:
     found: dict[Pin, str] = {}
     count = 0
@@ -78,19 +100,7 @@ def collect(w: Workspace, check: Check) -> dict[Pin, str]:
         if text is None:
             check.unknown(f"Cannot read {path}.")
             continue
-        try:
-            for pin in pins(name, text):
-                if (
-                    pin is None
-                    or len(pin.name) > 214
-                    or len(pin.version) > 128
-                    or TOKENS.search(pin.name)
-                ):
-                    unsupported += 1
-                else:
-                    found.setdefault(pin, path)
-        except (ValueError, TypeError, AttributeError, RecursionError):
-            check.unknown(f"Invalid manifest: {path}.")
+        unsupported += read_pins(name, path, text, check, found)
     if unsupported:
         check.unknown(f"{unsupported} unpinned or unsupported declarations.")
     if not count:

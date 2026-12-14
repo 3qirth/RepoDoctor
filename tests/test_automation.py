@@ -71,3 +71,11 @@ jobs:
         "ci.pin",
         "ci.interpolation",
     }
+
+
+@pytest.mark.parametrize(
+    "steps", [[{"uses": ""}], [{"run": []}], [{"uses": "action", "run": "ls"}], None]
+)
+def test_bad_steps(steps: object) -> None:
+    with pytest.raises(ValueError):
+        ci.validate_steps(steps)

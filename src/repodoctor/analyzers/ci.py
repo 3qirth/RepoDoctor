@@ -35,58 +35,68 @@ def permissions(check: Check, path: str, job: dict) -> None:
         )
 
 
-def inspect_job(check: Check, path: str, job: dict, privileged: bool) -> None:
-    permissions(check, path, job)
-    steps = [job] if "uses" in job else job.get("steps")
+def inspect_step(check: Check, path: str, step: dict, privileged: bool) -> None:
+    uses = step.get("uses", "")
+    if (
+        uses
+        and not uses.startswith(("./", "docker://"))
+        and not re.search(r"@[a-fA-F0-9]{40}$", uses)
+    ):
+        check.add(
+            "pin",
+            "low",
+            "Action uses a mutable reference",
+            "A tag or branch can point to new code without review.",
+            "Pin the action to a reviewed commit SHA.",
+            path,
+        )
+    if privileged and uses.startswith("actions/checkout@"):
+        options = step.get("with", {})
+        if not isinstance(options, dict):
+            raise ValueError
+        if "pull_request.head" in str(options.get("ref", "")):
+            check.add(
+                "untrusted-checkout",
+                "critical",
+                "PR code checked out in a privileged workflow",
+                "Unreviewed changes may run with repository privileges.",
+                "Use pull_request for untrusted code and isolate privileged jobs.",
+                path,
+            )
+    if re.search(
+        r"\$\{\{\s*github\.event\.(pull_request|issue|comment)\.(title|body)",
+        step.get("run", ""),
+    ):
+        check.add(
+            "interpolation",
+            "high",
+            "Untrusted event text interpolated into shell",
+            "Event text can change shell syntax.",
+            "Pass the value through env and quote the variable.",
+            path,
+        )
+
+
+def validate_steps(steps: object) -> list[dict]:
     if not isinstance(steps, list) or not steps:
         raise ValueError
     for step in steps:
         if not isinstance(step, dict) or ("uses" in step) == ("run" in step):
             raise ValueError
-        uses = step.get("uses", "")
-        if not isinstance(uses, str) or not isinstance(step.get("run", ""), str):
+        command = step.get("uses", step.get("run"))
+        if not isinstance(command, str) or not command.strip():
             raise ValueError
-        if (
-            uses
-            and not uses.startswith(("./", "docker://"))
-            and not re.search(r"@[a-fA-F0-9]{40}$", uses)
-        ):
-            check.add(
-                "pin",
-                "low",
-                "Action uses a mutable reference",
-                "A tag or branch can point to new code without review.",
-                "Pin the action to a reviewed commit SHA.",
-                path,
-            )
-        if privileged and uses.startswith("actions/checkout@"):
-            options = step.get("with", {})
-            if not isinstance(options, dict):
-                raise ValueError
-            if "pull_request.head" in str(options.get("ref", "")):
-                check.add(
-                    "untrusted-checkout",
-                    "critical",
-                    "PR code checked out in a privileged workflow",
-                    "Unreviewed changes may run with repository privileges.",
-                    "Use pull_request for untrusted code and isolate privileged jobs.",
-                    path,
-                )
-        if re.search(
-            r"\$\{\{\s*github\.event\.(pull_request|issue|comment)\.(title|body)",
-            step.get("run", ""),
-        ):
-            check.add(
-                "interpolation",
-                "high",
-                "Untrusted event text interpolated into shell",
-                "Event text can change shell syntax.",
-                "Pass the value through env and quote the variable.",
-                path,
-            )
+    return steps
 
 
-def inspect(check: Check, path: str, body: str) -> None:
+def inspect_job(check: Check, path: str, job: dict, privileged: bool) -> None:
+    permissions(check, path, job)
+    steps = [job] if "uses" in job else job.get("steps")
+    for step in validate_steps(steps):
+        inspect_step(check, path, step, privileged)
+
+
+def parse_workflow(body: str) -> dict:
     data = yaml.load(body, Loader=WorkflowLoader)
     if (
         not isinstance(data, dict)
@@ -95,6 +105,11 @@ def inspect(check: Check, path: str, body: str) -> None:
         or not data["jobs"]
     ):
         raise ValueError
+    return data
+
+
+def inspect(check: Check, path: str, body: str) -> None:
+    data = parse_workflow(body)
     if "permissions" not in data:
         check.add(
             "permissions",
